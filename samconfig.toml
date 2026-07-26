@@ -1,0 +1,13 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "phishing-detector"
+resolve_s3 = true
+s3_prefix = "phishing-detector"
+region = "us-east-2"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+image_repositories = ["DetectionApiFunction=964476971823.dkr.ecr.us-east-2.amazonaws.com/phishingdetectorddda4bf9/detectionapifunctionba951af1repo"]
+
+[default.global.parameters]
+region = "us-east-2"

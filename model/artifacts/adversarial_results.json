@@ -1,0 +1,35 @@
+{
+  "clean": {
+    "accuracy": 1.0,
+    "f1": 1.0,
+    "n": 800
+  },
+  "homoglyph": {
+    "accuracy": 0.98,
+    "f1": 0.98989898989899,
+    "accuracy_drop": 0.020000000000000018,
+    "n": 800,
+    "caught": 784
+  },
+  "typosquat": {
+    "accuracy": 0.99,
+    "f1": 0.9949748743718593,
+    "accuracy_drop": 0.010000000000000009,
+    "n": 800,
+    "caught": 792
+  },
+  "extra_subdomains": {
+    "accuracy": 0.9975,
+    "f1": 0.9987484355444305,
+    "accuracy_drop": 0.0024999999999999467,
+    "n": 800,
+    "caught": 798
+  },
+  "shortener_wrap": {
+    "accuracy": 0.0,
+    "f1": 0.0,
+    "accuracy_drop": 1.0,
+    "n": 800,
+    "caught": 0
+  }
+}

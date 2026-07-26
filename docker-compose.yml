@@ -1,0 +1,17 @@
+services:
+  api:
+    build: ./api
+    ports:
+      - "8000:8000"
+    environment:
+      - MODEL_VERSION=v1-rf-2026-07-13
+  dashboard:
+    image: python:3.11-slim
+    working_dir: /app
+    volumes:
+      - ./dashboard:/app
+    command: python3 -m http.server 8080
+    ports:
+      - "8081:8080"
+    depends_on:
+      - api

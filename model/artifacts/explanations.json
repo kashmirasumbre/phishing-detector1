@@ -1,0 +1,99 @@
+{
+  "examples": [
+    {
+      "url": "https://instagram-support.xyz/webscr",
+      "verdict": "phishing",
+      "confidence": 0.997,
+      "top_reasons": [
+        {
+          "feature": "num_suspicious_keywords",
+          "contribution": 2.8661
+        },
+        {
+          "feature": "path_length",
+          "contribution": 1.7891
+        },
+        {
+          "feature": "num_hyphens",
+          "contribution": 1.3409
+        }
+      ],
+      "raw_features": {
+        "url_length": 36,
+        "num_dots": 1,
+        "num_hyphens": 1,
+        "num_underscores": 0,
+        "num_slashes": 3,
+        "num_digits": 0,
+        "num_subdomains": 0,
+        "has_at_symbol": 0,
+        "has_ip_address": 0,
+        "is_https": 1,
+        "num_suspicious_keywords": 1,
+        "is_shortened": 0,
+        "domain_length": 21,
+        "path_length": 7,
+        "has_port": 0,
+        "digit_letter_ratio": 0.0,
+        "entropy": 4.273684376262023
+      }
+    },
+    {
+      "url": "https://mydns01.com/careers",
+      "verdict": "legit",
+      "confidence": 0.0003,
+      "top_reasons": [
+        {
+          "feature": "domain_length",
+          "contribution": -2.2367
+        },
+        {
+          "feature": "num_hyphens",
+          "contribution": -1.9216
+        },
+        {
+          "feature": "path_length",
+          "contribution": -1.7551
+        }
+      ],
+      "raw_features": {
+        "url_length": 27,
+        "num_dots": 1,
+        "num_hyphens": 0,
+        "num_underscores": 0,
+        "num_slashes": 3,
+        "num_digits": 2,
+        "num_subdomains": 0,
+        "has_at_symbol": 0,
+        "has_ip_address": 0,
+        "is_https": 1,
+        "num_suspicious_keywords": 0,
+        "is_shortened": 0,
+        "domain_length": 11,
+        "path_length": 8,
+        "has_port": 0,
+        "digit_letter_ratio": 0.1,
+        "entropy": 4.032303242743952
+      }
+    }
+  ],
+  "global_importance": {
+    "domain_length": 0.6618158393552077,
+    "num_suspicious_keywords": 0.14880932934793337,
+    "num_hyphens": 0.0598048924992024,
+    "digit_letter_ratio": 0.050461713775910154,
+    "path_length": 0.025716736438111582,
+    "url_length": 0.023214453806596008,
+    "num_slashes": 0.01199567339595862,
+    "num_dots": 0.00716583378547902,
+    "entropy": 0.004796366403443748,
+    "num_subdomains": 0.004684837567027461,
+    "num_digits": 0.001418930724791584,
+    "num_underscores": 8.581058787042674e-05,
+    "is_https": 2.9582312467849605e-05,
+    "has_at_symbol": 0.0,
+    "has_ip_address": 0.0,
+    "is_shortened": 0.0,
+    "has_port": 0.0
+  }
+}

@@ -1,0 +1,170 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Phishing URL Detector - serverless backend.
+  Detection API (Lambda + API Gateway), DynamoDB for logs/reports,
+  S3 for model artifacts, CloudWatch alarm for drift detection,
+  and a scheduled Lambda for retraining.
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 512
+
+Resources:
+
+  # ---------------------------------------------------------------------
+  # Detection API - the live inference path
+  # Deployed as a container image (not a zip) -- numpy/scikit-learn need a
+  # prebuilt-wheel-aware build environment that `sam build --use-container`'s
+  # zip-build image doesn't reliably provide. AWS's official Lambda Python
+  # base image handles this correctly and mirrors local Docker testing.
+  # ---------------------------------------------------------------------
+  DetectionApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Timeout: 10
+      MemorySize: 512
+      Environment:
+        Variables:
+          MODEL_BUCKET: !Ref ModelArtifactsBucket
+          LOGS_TABLE: !Ref VerdictLogsTable
+          REPORTS_TABLE: !Ref ReportsTable
+          MODEL_VERSION: v1-rf-2026-07-13
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ModelArtifactsBucket
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VerdictLogsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ReportsTable
+      Events:
+        ProxyRoot:
+          Type: Api
+          Properties:
+            Path: /
+            Method: ANY
+        ProxyAll:
+          Type: Api
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+        Stats:
+          Type: Api
+          Properties:
+            Path: /stats
+            Method: get
+        Recent:
+          Type: Api
+          Properties:
+            Path: /recent
+            Method: get
+        Report:
+          Type: Api
+          Properties:
+            Path: /report
+            Method: post
+        Health:
+          Type: Api
+          Properties:
+            Path: /health
+            Method: get
+    Metadata:
+      Dockerfile: Dockerfile.lambda
+      DockerContext: ../api
+      DockerTag: python3.11-v1
+
+  # ---------------------------------------------------------------------
+  # Storage
+  # ---------------------------------------------------------------------
+  ModelArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "phishing-detector-models-${AWS::AccountId}"
+      VersioningConfiguration:
+        Status: Enabled   # keeps model history -- lets the drift job roll back if a retrain regresses
+
+  VerdictLogsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: phishing-verdict-logs
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  ReportsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: phishing-user-reports
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  # ---------------------------------------------------------------------
+  # Offline: scheduled retraining pipeline -- COMMENTED OUT for this
+  # deployment pass. fetch_latest_threat_intel() in model/retrain_lambda.py
+  # is intentionally unimplemented (no internet access was available to
+  # build/test the real HTTP calls during development), and this is a
+  # zip-based function needing its own pandas/scikit-learn Lambda layer
+  # (see infra/README.md "Building the retraining Lambda layer"). Get the
+  # live detection API working and demoed first; re-enable this once the
+  # layer is built and fetch_latest_threat_intel() is implemented.
+  # ---------------------------------------------------------------------
+  # RetrainingFunction:
+  #   Type: AWS::Serverless::Function
+  #   Properties:
+  #     CodeUri: ../model/
+  #     Handler: retrain_lambda.handler
+  #     Runtime: python3.11
+  #     Timeout: 300
+  #     MemorySize: 1024
+  #     Environment:
+  #       Variables:
+  #         MODEL_BUCKET: !Ref ModelArtifactsBucket
+  #     Policies:
+  #       - S3CrudPolicy:
+  #           BucketName: !Ref ModelArtifactsBucket
+  #     Events:
+  #       WeeklySchedule:
+  #         Type: Schedule
+  #         Properties:
+  #           Schedule: "rate(7 days)"
+
+  # ---------------------------------------------------------------------
+  # Monitoring / drift detection
+  # ---------------------------------------------------------------------
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Fires if the detection API error rate spikes"
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref DetectionApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+
+  # NOTE: a true "confidence drift" alarm needs a custom CloudWatch metric
+  # published from DetectionApiFunction (e.g. rolling average of `confidence`
+  # values). Add a put_metric_data call in main.py's check_url handler, then
+  # point a second alarm at that custom metric with an SNS/Lambda action that
+  # invokes RetrainingFunction. This is the exact piece worth demoing live --
+  # see infra/README.md "Wiring up drift detection" for the full snippet.
+
+Outputs:
+  ApiUrl:
+    Description: Base URL for the detection API
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/"

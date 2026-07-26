@@ -1,0 +1,22 @@
+# Lambda container image build -- uses the SAME base image as the local-dev
+# Dockerfile (python:3.11-slim), which already resolves numpy/scikit-learn
+# prebuilt wheels correctly. AWS's own public.ecr.aws/lambda/python:3.11
+# base image was tried first but failed to resolve those same wheels and
+# fell back to a source build with no compiler present -- switching base
+# images sidesteps that entirely, since this exact image is already proven
+# to work via docker-compose.
+#
+# This is AWS's officially documented pattern for using a non-AWS base
+# image for a Lambda container: install awslambdaric (the Runtime
+# Interface Client) and point ENTRYPOINT at it.
+FROM python:3.11-slim
+
+WORKDIR /var/task
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt awslambdaric
+
+COPY . .
+
+ENTRYPOINT ["python", "-m", "awslambdaric"]
+CMD ["lambda_handler.handler"]
