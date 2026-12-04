@@ -5,31 +5,31 @@
     "n": 800
   },
   "homoglyph": {
-    "accuracy": 0.98,
-    "f1": 0.98989898989899,
-    "accuracy_drop": 0.020000000000000018,
+    "accuracy": 0.94375,
+    "f1": 0.9710610932475884,
+    "accuracy_drop": 0.05625000000000002,
     "n": 800,
-    "caught": 784
+    "caught": 755
   },
   "typosquat": {
-    "accuracy": 0.99,
-    "f1": 0.9949748743718593,
-    "accuracy_drop": 0.010000000000000009,
+    "accuracy": 0.95625,
+    "f1": 0.9776357827476039,
+    "accuracy_drop": 0.043749999999999956,
     "n": 800,
-    "caught": 792
+    "caught": 765
   },
   "extra_subdomains": {
-    "accuracy": 0.9975,
-    "f1": 0.9987484355444305,
-    "accuracy_drop": 0.0024999999999999467,
+    "accuracy": 0.94875,
+    "f1": 0.9737010904425915,
+    "accuracy_drop": 0.05125000000000002,
     "n": 800,
-    "caught": 798
+    "caught": 759
   },
   "shortener_wrap": {
-    "accuracy": 0.0,
-    "f1": 0.0,
-    "accuracy_drop": 1.0,
+    "accuracy": 1.0,
+    "f1": 1.0,
+    "accuracy_drop": 0.0,
     "n": 800,
-    "caught": 0
+    "caught": 800
   }
 }

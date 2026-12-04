@@ -1,0 +1,1 @@
+{"status": "retrained", "best_model": "random_forest", "version": "model-1785534721.pkl", "metrics": {"random_forest": 1.0, "gradient_boosting": 1.0, "neural_net": 1.0}}

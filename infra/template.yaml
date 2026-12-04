@@ -3,8 +3,8 @@ Transform: AWS::Serverless-2016-10-31
 Description: >
   Phishing URL Detector - serverless backend.
   Detection API (Lambda + API Gateway), DynamoDB for logs/reports,
-  S3 for model artifacts, CloudWatch alarm for drift detection,
-  and a scheduled Lambda for retraining.
+  S3 for model artifacts, CloudWatch alarm + EventBridge for drift-triggered
+  retraining, plus a weekly-scheduled retraining Lambda as a baseline.
 
 Globals:
   Function:
@@ -32,6 +32,7 @@ Resources:
           LOGS_TABLE: !Ref VerdictLogsTable
           REPORTS_TABLE: !Ref ReportsTable
           MODEL_VERSION: v1-rf-2026-07-13
+          API_ROOT_PATH: /Prod
       Policies:
         - S3ReadPolicy:
             BucketName: !Ref ModelArtifactsBucket
@@ -110,34 +111,69 @@ Resources:
           KeyType: HASH
 
   # ---------------------------------------------------------------------
-  # Offline: scheduled retraining pipeline -- COMMENTED OUT for this
-  # deployment pass. fetch_latest_threat_intel() in model/retrain_lambda.py
-  # is intentionally unimplemented (no internet access was available to
-  # build/test the real HTTP calls during development), and this is a
-  # zip-based function needing its own pandas/scikit-learn Lambda layer
-  # (see infra/README.md "Building the retraining Lambda layer"). Get the
-  # live detection API working and demoed first; re-enable this once the
-  # layer is built and fetch_latest_threat_intel() is implemented.
+  # Offline: retraining pipeline. Runs weekly (baseline) and on-demand
+  # when the drift alarm below fires. Deployed as a container image using
+  # the same python:3.11-slim + awslambdaric pattern proven to work for
+  # DetectionApiFunction -- the original plan (zip + Lambda layer) was
+  # dropped after that same wheel-resolution class of issue showed up
+  # during development; reusing the working pattern was simpler and more
+  # reliable than debugging a second build path.
   # ---------------------------------------------------------------------
-  # RetrainingFunction:
-  #   Type: AWS::Serverless::Function
-  #   Properties:
-  #     CodeUri: ../model/
-  #     Handler: retrain_lambda.handler
-  #     Runtime: python3.11
-  #     Timeout: 300
-  #     MemorySize: 1024
-  #     Environment:
-  #       Variables:
-  #         MODEL_BUCKET: !Ref ModelArtifactsBucket
-  #     Policies:
-  #       - S3CrudPolicy:
-  #           BucketName: !Ref ModelArtifactsBucket
-  #     Events:
-  #       WeeklySchedule:
-  #         Type: Schedule
-  #         Properties:
-  #           Schedule: "rate(7 days)"
+  RetrainingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Timeout: 600
+      MemorySize: 2048
+      Environment:
+        Variables:
+          MODEL_BUCKET: !Ref ModelArtifactsBucket
+          TRAIN_ARTIFACTS_DIR: /tmp/artifacts
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref ModelArtifactsBucket
+      Events:
+        WeeklySchedule:
+          Type: Schedule
+          Properties:
+            Schedule: "rate(7 days)"
+    Metadata:
+      Dockerfile: Dockerfile.lambda
+      DockerContext: ../model
+      DockerTag: python3.11-v1
+
+  # Lets EventBridge invoke the retraining function when the drift alarm
+  # (below) changes state to ALARM.
+  RetrainingFunctionEventBridgePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref RetrainingFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt DriftAlarmEventRule.Arn
+
+  # Fires when the drift CloudWatch alarm (below) transitions to ALARM
+  # state, and directly invokes RetrainingFunction -- this is the
+  # "automatic" part of automatic retraining: no human has to notice the
+  # alarm and kick off a retrain manually.
+  DriftAlarmEventRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "Triggers retraining when the confidence-drift alarm fires"
+      EventPattern:
+        source:
+          - "aws.cloudwatch"
+        detail-type:
+          - "CloudWatch Alarm State Change"
+        resources:
+          - !GetAtt DriftAlarm.Arn
+        detail:
+          state:
+            value:
+              - "ALARM"
+      Targets:
+        - Arn: !GetAtt RetrainingFunction.Arn
+          Id: RetrainingFunctionTarget
 
   # ---------------------------------------------------------------------
   # Monitoring / drift detection
@@ -157,12 +193,25 @@ Resources:
       Threshold: 10
       ComparisonOperator: GreaterThanThreshold
 
-  # NOTE: a true "confidence drift" alarm needs a custom CloudWatch metric
-  # published from DetectionApiFunction (e.g. rolling average of `confidence`
-  # values). Add a put_metric_data call in main.py's check_url handler, then
-  # point a second alarm at that custom metric with an SNS/Lambda action that
-  # invokes RetrainingFunction. This is the exact piece worth demoing live --
-  # see infra/README.md "Wiring up drift detection" for the full snippet.
+  # Watches the average PredictionUncertainty custom metric published by
+  # DetectionApiFunction (see api/main.py's publish_confidence_metric).
+  # Fires when predictions are, on average, too close to the 50/50 decision
+  # boundary -- a real signal the model is losing separation between the
+  # two classes, distinct from just "the API is erroring" (ApiErrorAlarm
+  # above). TreatMissingData is NotBreaching so a quiet period (no traffic)
+  # doesn't spuriously trigger a retrain.
+  DriftAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: "Fires when average prediction uncertainty rises, suggesting model drift"
+      Namespace: PhishingDetector
+      MetricName: PredictionUncertainty
+      Statistic: Average
+      Period: 3600
+      EvaluationPeriods: 3
+      Threshold: 0.5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
 
 Outputs:
   ApiUrl:

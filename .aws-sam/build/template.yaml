@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: 'Phishing URL Detector - serverless backend. Detection API (Lambda +
   API Gateway), DynamoDB for logs/reports, S3 for model artifacts, CloudWatch alarm
-  for drift detection, and a scheduled Lambda for retraining.
+  + EventBridge for drift-triggered retraining, plus a weekly-scheduled retraining
+  Lambda as a baseline.
 
   '
 Globals:
@@ -25,6 +26,7 @@ Resources:
           REPORTS_TABLE:
             Ref: ReportsTable
           MODEL_VERSION: v1-rf-2026-07-13
+          API_ROOT_PATH: /Prod
       Policies:
       - S3ReadPolicy:
           BucketName:
@@ -101,6 +103,66 @@ Resources:
       KeySchema:
       - AttributeName: id
         KeyType: HASH
+  RetrainingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Timeout: 600
+      MemorySize: 2048
+      Environment:
+        Variables:
+          MODEL_BUCKET:
+            Ref: ModelArtifactsBucket
+          TRAIN_ARTIFACTS_DIR: /tmp/artifacts
+      Policies:
+      - S3CrudPolicy:
+          BucketName:
+            Ref: ModelArtifactsBucket
+      Events:
+        WeeklySchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(7 days)
+      ImageUri: retrainingfunction:python3.11-v1
+    Metadata:
+      DockerContext: D:\Dypiu\sem 7\phishing-detector\phishing-detector\model
+      DockerTag: python3.11-v1
+      Dockerfile: Dockerfile.lambda
+      SamResourceId: RetrainingFunction
+  RetrainingFunctionEventBridgePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName:
+        Ref: RetrainingFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn:
+        Fn::GetAtt:
+        - DriftAlarmEventRule
+        - Arn
+  DriftAlarmEventRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Triggers retraining when the confidence-drift alarm fires
+      EventPattern:
+        source:
+        - aws.cloudwatch
+        detail-type:
+        - CloudWatch Alarm State Change
+        resources:
+        - Fn::GetAtt:
+          - DriftAlarm
+          - Arn
+        detail:
+          state:
+            value:
+            - ALARM
+      Targets:
+      - Arn:
+          Fn::GetAtt:
+          - RetrainingFunction
+          - Arn
+        Id: RetrainingFunctionTarget
   ApiErrorAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
@@ -116,6 +178,19 @@ Resources:
       EvaluationPeriods: 1
       Threshold: 10
       ComparisonOperator: GreaterThanThreshold
+  DriftAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmDescription: Fires when average prediction uncertainty rises, suggesting
+        model drift
+      Namespace: PhishingDetector
+      MetricName: PredictionUncertainty
+      Statistic: Average
+      Period: 3600
+      EvaluationPeriods: 3
+      Threshold: 0.5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
 Outputs:
   ApiUrl:
     Description: Base URL for the detection API

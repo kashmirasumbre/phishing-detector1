@@ -29,7 +29,10 @@ import matplotlib.pyplot as plt
 
 from features import extract_features_vector, FEATURE_NAMES
 
-ARTIFACTS_DIR = os.path.join(os.path.dirname(__file__), "artifacts")
+ARTIFACTS_DIR = os.environ.get(
+    "TRAIN_ARTIFACTS_DIR",
+    os.path.join(os.path.dirname(__file__), "artifacts"),
+)
 
 
 def load_dataset(path):

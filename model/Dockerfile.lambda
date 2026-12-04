@@ -1,0 +1,14 @@
+# Retraining Lambda container image -- same proven pattern as api/Dockerfile.lambda
+# (python:3.11-slim + awslambdaric), which already resolves numpy/scikit-learn/
+# pandas wheels correctly, unlike AWS's own Lambda base image in this environment.
+FROM python:3.11-slim
+
+WORKDIR /var/task
+
+COPY requirements-lambda.txt .
+RUN pip install --no-cache-dir -r requirements-lambda.txt awslambdaric
+
+COPY . .
+
+ENTRYPOINT ["python", "-m", "awslambdaric"]
+CMD ["retrain_lambda.handler"]

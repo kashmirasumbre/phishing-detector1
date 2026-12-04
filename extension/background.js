@@ -4,7 +4,7 @@
 // calls the detection API. Sets the toolbar badge and stores the last
 // result so popup.js can render it instantly when the user clicks the icon.
 
-const API_BASE_URL = "http://localhost:8000"; // swap to your deployed API Gateway URL
+const API_BASE_URL = "https://4vlf3std78.execute-api.us-east-2.amazonaws.com/Prod";
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
 
 async function getCache() {
@@ -37,9 +37,9 @@ async function getCachedResult(url) {
 
 function setBadge(tabId, verdict) {
   const config = {
-    phishing: { text: "!", color: "#E24B4A" },
-    legit: { text: "", color: "#639922" },
-    error: { text: "?", color: "#888780" },
+    phishing: { text: "!", color: "#FF5D6C" },
+    legit: { text: "", color: "#34E6B0" },
+    error: { text: "?", color: "#545D80" },
   };
   const c = config[verdict] || config.error;
   chrome.action.setBadgeText({ tabId, text: c.text });
