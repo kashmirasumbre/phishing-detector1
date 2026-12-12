@@ -132,13 +132,13 @@ research contribution.
 
 | Week | Task | Owner |
 |---|---|---|
-| 1 | Research proposal, literature review, swap in real dataset | Both |
-| 2 | Re-run train.py on real data, tune hyperparameters | Cyber |
-| 3 | Run adversarial.py + explain.py, write up Phase 3 findings | Cyber |
-| 3–4 | Test API locally, build + test extension against it | Both |
-| 4–5 | Deploy to AWS via infra/, wire up drift alarm | Cloud |
-| 5–6 | Dashboard polish, end-to-end demo rehearsal | Both |
-| 6 | Report writing, slides, final demo prep | Both |
+| 1 | Research proposal, literature review, swap in real dataset 
+| 2 | Re-run train.py on real data, tune hyperparameters 
+| 3 | Run adversarial.py + explain.py, write up Phase 3 findings 
+| 3–4 | Test API locally, build + test extension against it 
+| 4–5 | Deploy to AWS via infra/, wire up drift alarm 
+| 5–6 | Dashboard polish, end-to-end demo rehearsal 
+| 6 | Report writing, slides, final demo prep 
 
 ## What to change before you submit
 
