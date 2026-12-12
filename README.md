@@ -130,8 +130,8 @@ research contribution.
 
 ## Suggested week-by-week execution (adjust to your actual deadline)
 
-| Week | Task | Owner |
-|---|---|---|
+| Week | Task | 
+|---|---|
 | 1 | Research proposal, literature review, swap in real dataset 
 | 2 | Re-run train.py on real data, tune hyperparameters 
 | 3 | Run adversarial.py + explain.py, write up Phase 3 findings 
